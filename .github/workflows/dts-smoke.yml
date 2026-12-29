@@ -158,16 +158,16 @@ jobs:
                             re.findall(r"^\s*DLL Name:\s*(\S+)", result.stdout, re.MULTILINE)})
 
           windows_dlls = set("""
-          advapi32.dll avrt.dll bcrypt.dll bcryptprimitives.dll cfgmgr32.dll
-          combase.dll comctl32.dll comdlg32.dll crypt32.dll d3d11.dll d3d12.dll
-          d3d9.dll dcomp.dll dnsapi.dll dwrite.dll dwmapi.dll dxgi.dll dxguid.dll
-          gdi32.dll gdi32full.dll imm32.dll iphlpapi.dll kernel32.dll msvcrt.dll
-          msimg32.dll msvcp_win.dll ncrypt.dll netapi32.dll ntdll.dll ole32.dll
-          oleaut32.dll opengl32.dll powrprof.dll propsys.dll rpcrt4.dll secur32.dll
-          setupapi.dll shcore.dll shell32.dll shlwapi.dll user32.dll ucrtbase.dll
-          uxtheme.dll version.dll win32u.dll winmm.dll winhttp.dll wininet.dll
-          winspool.drv wintrust.dll wldap32.dll ws2_32.dll wsock32.dll wtsapi32.dll
-          windowscodecs.dll
+          advapi32.dll avicap32.dll avrt.dll bcrypt.dll bcryptprimitives.dll
+          cfgmgr32.dll combase.dll comctl32.dll comdlg32.dll crypt32.dll d2d1.dll
+          d3d11.dll d3d12.dll d3d9.dll dcomp.dll dnsapi.dll dwrite.dll dwmapi.dll
+          dxgi.dll dxguid.dll gdi32.dll gdi32full.dll imm32.dll iphlpapi.dll
+          kernel32.dll msvcrt.dll msimg32.dll msvcp_win.dll ncrypt.dll netapi32.dll
+          normaliz.dll ntdll.dll ole32.dll oleaut32.dll opengl32.dll powrprof.dll
+          propsys.dll rpcrt4.dll secur32.dll setupapi.dll shcore.dll shell32.dll
+          shlwapi.dll user32.dll userenv.dll ucrtbase.dll usp10.dll uxtheme.dll
+          version.dll win32u.dll winmm.dll winhttp.dll wininet.dll winspool.drv
+          wintrust.dll wldap32.dll ws2_32.dll wsock32.dll wtsapi32.dll windowscodecs.dll
           """.split())
           gpu_driver_dlls = {"vulkan-1.dll"}
           unexpected = [name for name in imports
