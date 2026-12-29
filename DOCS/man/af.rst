@@ -72,7 +72,7 @@ Available filters are:
 
     ``bitrate=<rate>``
         DTS Core bitrate in kbit/s. Supported values are 768, 896, 1024, 1152,
-        1280, 1344, 1408, 1411.2, and 1472. The default is 1411.2. The maximum
+        1280, 1344, 1408, 1411.2, and 1472. The default is 1472. The maximum
         is limited to 1472 so the encoded frame fits in a 512-sample IEC 61937
         burst with its preamble.
 

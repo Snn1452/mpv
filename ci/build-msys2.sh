@@ -26,6 +26,18 @@ build_subrandr "/$SYS"
 echo "::endgroup::"
 args+=(-Dsubrandr=enabled)
 
-meson setup build $common_args "${args[@]}"
-meson compile -C build
+meson_args=()
+if [[ -n "${MESON_BUILD_TYPE:-}" ]]; then
+    meson_args+=(--buildtype="$MESON_BUILD_TYPE")
+fi
+
+meson setup build "${meson_args[@]}" $common_args "${args[@]}"
+
+if [[ -n "${MPV_BUILD_TARGETS:-}" ]]; then
+    read -r -a targets <<< "$MPV_BUILD_TARGETS"
+    meson compile -C build "${targets[@]}"
+else
+    meson compile -C build
+fi
+
 ./build/mpv.com -v --no-config

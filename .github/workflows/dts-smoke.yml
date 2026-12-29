@@ -25,6 +25,8 @@ jobs:
         shell: msys2 {0}
     env:
       SYS: clang64
+      MESON_BUILD_TYPE: release
+      MPV_BUILD_TARGETS: libmpv-2.dll mpv.exe mpv.com
       CC: ccache clang
       CXX: ccache clang++
       CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -96,8 +98,8 @@ jobs:
       - name: Verify PCM to DTS and IEC 61937 output
         run: |
           ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=r=48000:cl=5.1" -t 2.048 -c:a pcm_s32le -y dts-input.wav
-          ./build/mpv.com --no-config --af=lavcdtsenc=bitrate=1411.2 --audio-spdif=dts --ao=pcm --ao-pcm-waveheader=no --ao-pcm-file="$PWD/dts-output.spdif" "$PWD/dts-input.wav"
-          ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of default=noprint_wrappers=1 dts-output.spdif
+          ./build/mpv.com --no-config --af=lavcdtsenc=bitrate=1472 --audio-spdif=dts --ao=pcm --ao-pcm-waveheader=no --ao-pcm-file="$PWD/dts-output.spdif" "$PWD/dts-input.wav"
+          ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,bit_rate -of default=noprint_wrappers=1 dts-output.spdif
           ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 dts-output.spdif | grep -qx dts
           ffmpeg -hide_banner -v error -f spdif -i dts-output.spdif -f null -
 
@@ -132,6 +134,8 @@ jobs:
             echo "Target: Windows x64 / MSYS2 CLANG64"
             echo "Primary library: libmpv-2.dll"
             echo "mpv configuration: af=lavcdtsenc and audio-spdif=dts"
+            echo "DTS Core default bitrate: 1472 kb/s (highest IEC 61937 type-I fit)"
+            echo "Build type: release"
             echo
             echo "The DLL dependencies resolved from /clang64/bin are included."
             echo "Windows system DLLs are provided by Windows and are not included."
