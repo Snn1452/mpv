@@ -375,14 +375,15 @@ const struct mp_user_filter_entry af_lavcdtsenc = {
         .name = "lavcdtsenc",
         .priv_size = sizeof(OPT_BASE_STRUCT),
         .priv_defaults = &(const OPT_BASE_STRUCT) {
-            .bit_rate = 1472000,
+            .bit_rate = 1536000,
             .min_channel_num = 3,
         },
         .options = (const struct m_option[]) {
             {"bitrate", OPT_CHOICE(bit_rate,
                 {"768", 768000}, {"896", 896000}, {"1024", 1024000},
                 {"1152", 1152000}, {"1280", 1280000}, {"1344", 1344000},
-                {"1408", 1408000}, {"1411.2", 1411200}, {"1472", 1472000})},
+                {"1408", 1408000}, {"1411.2", 1411200}, {"1472", 1472000},
+                {"1536", 1536000})},
             {"minch", OPT_INT(min_channel_num), M_RANGE(1, 6)},
             {0}
         },

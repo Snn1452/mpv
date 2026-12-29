@@ -71,10 +71,11 @@ Available filters are:
     format and 48 kHz sample rate.
 
     ``bitrate=<rate>``
-        DTS Core bitrate in kbit/s. Supported values are 768, 896, 1024, 1152,
-        1280, 1344, 1408, 1411.2, and 1472. The default is 1472. The maximum
-        is limited to 1472 so the encoded frame fits in a 512-sample IEC 61937
-        burst with its preamble.
+        DTS Core target bitrate in kbit/s. Supported values are 768, 896, 1024,
+        1152, 1280, 1344, 1408, 1411.2, 1472, and 1536. The default is 1536.
+        The 1536-kbit/s DTS rate index produces the Blu-ray-compatible DTS Core
+        stream (approximately 1509.75 kbit/s of coded payload), which fits in
+        the 512-sample IEC 61937 type-I burst including its preamble.
 
     ``minch=<n>``
         Pass audio with fewer than ``<n>`` channels through without encoding
