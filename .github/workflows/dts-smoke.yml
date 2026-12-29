@@ -92,7 +92,7 @@ jobs:
           data = Path("dts-output.spdif").read_bytes()
           burst_size = 2048
           header_size = 8
-          core_size = 2016
+          core_size = 2012
 
           if not data or len(data) % burst_size:
               raise SystemExit(f"Unexpected IEC 61937 output size: {len(data)}")
@@ -136,7 +136,7 @@ jobs:
           if checked < 100:
               raise SystemExit(f"Too few DTS bursts produced: {checked}")
 
-          print(f"Verified {checked} DTS bursts: 1536 rate index, 2016-byte frames, PCMR=24-bit.")
+          print(f"Verified {checked} DTS bursts: 1536 rate index, 2012-byte frames, PCMR=24-bit.")
           PY
 
       - name: Verify libmpv has no bundled third-party DLL dependencies

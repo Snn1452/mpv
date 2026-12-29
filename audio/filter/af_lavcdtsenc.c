@@ -43,7 +43,7 @@
 #define DTS_FRAME_SIZE 512
 #define DTS_BURST_SIZE (DTS_FRAME_SIZE * 4)
 #define DTS_BURST_HEADER_SIZE 8
-#define DTS_BD_CORE_ENCODER_BIT_RATE 1509750
+#define DTS_BD_CORE_ENCODER_BIT_RATE 1509000
 
 struct f_opts {
     int bit_rate;
