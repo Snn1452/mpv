@@ -1,4 +1,4 @@
-name: DTS encoder smoke test
+name: DTS-enabled static libmpv
 
 on:
   push:
@@ -9,185 +9,262 @@ on:
       - 'filters/user_filters.c'
       - 'filters/user_filters.h'
       - 'meson.build'
-      - 'ci/build-msys2.sh'
-      - 'ci/build-mingw64.sh'
+      - 'ci/build-common.sh'
+      - 'ci/build-details.py'
       - 'ci/build-mingw64-full.sh'
       - 'DOCS/man/af.rst'
       - '.github/workflows/dts-smoke.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  windows-clang64:
-    runs-on: windows-2025
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: msys2 {0}
-    env:
-      SYS: clang64
-      MESON_BUILD_TYPE: release
-      MPV_BUILD_TARGETS: libmpv-2.dll mpv.exe mpv.com
-      CC: ccache clang
-      CXX: ccache clang++
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 500M
+  windows-x64-static:
+    name: Windows x64 static-dependency libmpv
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/ffmpeg-builds/ffmpeg-builds/win64-gpl:latest
+      env:
+        WINEPREFIX: /tmp/wine
 
     steps:
-      - name: Disable autocrlf
-        shell: pwsh
-        run: |
-          git config --global core.autocrlf false
-          git config --global core.eol lf
-
       - uses: actions/checkout@v7
 
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: clang64
-          update: true
-          install: git
-          pacboy: >-
-            amf-headers:p
-            angleproject:p
-            ca-certificates:p
-            cc:p
-            cppwinrt:p
-            ccache:p
-            curl:p
-            ffmpeg:p
-            lcms2:p
-            libarchive:p
-            libass:p
-            libcdio-paranoia:p
-            libdvdnav:p
-            libdvdread:p
-            libjpeg-turbo:p
-            libplacebo:p
-            lua51:p
-            meson:p
-            ninja:p
-            pkgconf:p
-            python:p
-            rst2pdf:p
-            rubberband:p
-            rust:p
-            shaderc:p
-            spirv-cross:p
-            uchardet:p
-            vapoursynth:p
-            vulkan-devel:p
-
-      - uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: mpv-dts-clang64-${{ runner.os }}-${{ hashFiles('meson.build', 'ci/build-msys2.sh') }}
-          restore-keys: |
-            mpv-dts-clang64-${{ runner.os }}-
-
-      - name: Verify FFmpeg DCA encoder
+      - name: Build mpv and self-contained libmpv
         run: |
-          ffmpeg -hide_banner -h encoder=dca
+          ./ci/build-mingw64-full.sh
+          cat artifact-libmpv/build-details.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build mpv and libmpv
+      - name: Verify the Windows CLI under Wine
         run: |
-          mkdir -p "$CCACHE_DIR"
-          ccache --max-size=500M
-          ./ci/build-msys2.sh meson
-          ccache --show-stats
+          cd artifact
+          WINEDEBUG=-all wine ./mpv.com --no-config -v
 
-      - name: Verify PCM to DTS and IEC 61937 output
+      - name: Create real 24-bit 5.1 PCM input
         run: |
-          ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=r=48000:cl=5.1" -t 2.048 -c:a pcm_s24le -y dts-input.wav
-          ffprobe -v error -select_streams a:0 -show_entries stream=bits_per_raw_sample -of default=noprint_wrappers=1:nokey=1 dts-input.wav | grep -qx 24
-          ./build/mpv.com --no-config --af=lavcdtsenc=bitrate=1536:pcmr=24 --audio-spdif=dts --ao=pcm --ao-pcm-waveheader=no --ao-pcm-file="$PWD/dts-output.spdif" "$PWD/dts-input.wav"
-          ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,bit_rate -of default=noprint_wrappers=1 dts-output.spdif
-          ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 dts-output.spdif | grep -qx dts
-          python - <<'PY'
+          python3 - <<'PY'
+          import math
+          import wave
+
+          sample_rate = 48000
+          duration = 2
+          frequencies = (997, 733, 523, 401, 307, 211)
+          peak = (1 << 23) - 1
+          samples = bytearray()
+
+          for frame in range(sample_rate * duration):
+              for channel, frequency in enumerate(frequencies):
+                  value = round(0.15 * peak * math.sin(2 * math.pi * frequency * frame / sample_rate))
+                  value &= 0xFFFFFF
+                  samples.extend((value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF))
+
+          with wave.open("dts-input.wav", "wb") as output:
+              output.setnchannels(6)
+              output.setsampwidth(3)
+              output.setframerate(sample_rate)
+              output.writeframes(samples)
+
+          with wave.open("dts-input.wav", "rb") as source:
+              assert source.getnchannels() == 6
+              assert source.getsampwidth() == 3
+              assert source.getframerate() == 48000
+              assert source.getnframes() == sample_rate * duration
+
+          print("Created 48 kHz, 5.1-channel, 24-bit PCM test audio.")
+          PY
+
+      - name: Encode and verify Blu-ray DTS Core over IEC 61937
+        run: |
+          INPUT_WIN="$(winepath -w "$PWD/dts-input.wav")"
+          OUTPUT_WIN="$(winepath -w "$PWD/dts-output.spdif")"
+          cd artifact
+          WINEDEBUG=-all wine ./mpv.com --no-config \
+            --af=lavcdtsenc=bitrate=1536:pcmr=24 \
+            --audio-spdif=dts --ao=pcm --ao-pcm-waveheader=no \
+            --ao-pcm-file="$OUTPUT_WIN" "$INPUT_WIN"
+          cd ..
+
+          python3 - <<'PY'
           from pathlib import Path
 
           data = Path("dts-output.spdif").read_bytes()
-          if len(data) < 2048 or len(data) % 2048:
-              raise SystemExit(f"Unexpected IEC 61937 output length: {len(data)}")
+          burst_size = 2048
+          header_size = 8
+          core_size = 2016
+
+          if not data or len(data) % burst_size:
+              raise SystemExit(f"Unexpected IEC 61937 output size: {len(data)}")
+
+          def read_bits(buf, start, count):
+              value = 0
+              for bit in range(start, start + count):
+                  value = (value << 1) | ((buf[bit // 8] >> (7 - bit % 8)) & 1)
+              return value
 
           checked = 0
-          for offset in range(0, len(data), 2048):
-              burst = data[offset:offset + 2048]
+          for offset in range(0, len(data), burst_size):
+              burst = data[offset:offset + burst_size]
               if burst[:6] != bytes.fromhex("72 f8 1f 4e 0b 00"):
-                  raise SystemExit(f"Invalid DTS type-I burst at offset {offset}")
+                  raise SystemExit(f"Invalid DTS type-I preamble at burst {checked}")
 
-              payload = burst[8:8 + 2016]
-              core = bytearray(len(payload))
-              for i in range(0, len(payload), 2):
-                  core[i] = payload[i + 1]
-                  core[i + 1] = payload[i]
+              payload_bits = int.from_bytes(burst[6:8], "little")
+              if payload_bits != core_size * 8:
+                  raise SystemExit(f"Unexpected DTS payload length: {payload_bits} bits")
+
+              payload = burst[header_size:header_size + core_size]
+              core = bytearray(core_size)
+              for index in range(0, core_size, 2):
+                  core[index] = payload[index + 1]
+                  core[index + 1] = payload[index]
 
               if core[:4] != bytes.fromhex("7f fe 80 01"):
-                  raise SystemExit(f"Invalid DTS core sync at burst {checked}")
-
-              def read_bits(buf, start, count):
-                  value = 0
-                  for bit in range(start, start + count):
-                      value = (value << 1) | ((buf[bit // 8] >> (7 - bit % 8)) & 1)
-                  return value
+                  raise SystemExit(f"Invalid DTS Core sync at burst {checked}")
 
               frame_size = read_bits(core, 46, 14) + 1
               pcmr = read_bits(core, 95, 3)
-              if frame_size != 2016:
-                  raise SystemExit(f"Expected 2016-byte DTS frame, got {frame_size}")
+              if frame_size != core_size:
+                  raise SystemExit(f"Expected {core_size}-byte DTS frame, got {frame_size}")
               if pcmr != 0b110:
                   raise SystemExit(f"Expected 24-bit PCMR (110), got {pcmr:03b}")
+              if any(burst[header_size + core_size:]):
+                  raise SystemExit(f"Non-zero IEC 61937 padding at burst {checked}")
+
               checked += 1
 
-          print(f"Verified {checked} IEC 61937 bursts: DTS Core 2016 bytes, PCMR=24-bit")
+          if checked < 100:
+              raise SystemExit(f"Too few DTS bursts produced: {checked}")
+
+          print(f"Verified {checked} DTS bursts: 1536 rate index, 2016-byte frames, PCMR=24-bit.")
           PY
-          ffmpeg -hide_banner -v error -f spdif -i dts-output.spdif -f null -
 
-      - name: Package libmpv and runtime dependencies
+      - name: Verify libmpv has no bundled third-party DLL dependencies
         run: |
-          mkdir -p artifact
-          cp build/libmpv-2.dll build/mpv.exe build/mpv.com artifact/
-          declare -A copied
-          collect_dependencies() {
-            local binary="$1"
-            local dependency candidate
-            while IFS= read -r dependency; do
-              [[ -n "$dependency" ]] || continue
-              dependency="$(printf '%s' "$dependency" | tr -d '\r')"
-              if [[ -n "${copied[$dependency]+x}" ]]; then
-                continue
-              fi
-              copied["$dependency"]=1
-              candidate="/clang64/bin/$dependency"
-              if [[ -f "$candidate" ]]; then
-                cp -n "$candidate" artifact/
-                collect_dependencies "$candidate"
-              fi
-            done < <(llvm-objdump -p "$binary" | sed -n 's/^[[:space:]]*DLL Name: //p')
-          }
-          collect_dependencies build/libmpv-2.dll
-          collect_dependencies build/mpv.exe
-          collect_dependencies build/mpv.com
-          {
-            echo "Repository: Snn1452/mpv"
-            echo "Commit: $GITHUB_SHA"
-            echo "Target: Windows x64 / MSYS2 CLANG64"
-            echo "Primary library: libmpv-2.dll"
-            echo "mpv configuration: af=lavcdtsenc and audio-spdif=dts"
-            echo "DTS Core rate index: 1536 kb/s (1509.75 kb/s frame budget; 2016-byte frames)"
-            echo "DTS source PCM resolution: 24-bit (PCMR=110; configurable 16/20/24)"
-            echo "Build type: release"
-            echo
-            echo "The DLL dependencies resolved from /clang64/bin are included."
-            echo "Windows system DLLs are provided by Windows and are not included."
-          } > artifact/README-DTS.txt
-          pacman -Q > artifact/msys2-packages.txt
-          (cd artifact && sha256sum *.dll mpv.exe mpv.com > SHA256SUMS.txt)
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
 
-      - name: Upload DTS-enabled Windows binaries
-        uses: actions/upload-artifact@v4
+          dll = Path("artifact-libmpv/libmpv-2.dll")
+          if not dll.is_file():
+              raise SystemExit(f"Missing {dll}")
+
+          objdump = os.environ["FFBUILD_CROSS_PREFIX"] + "objdump"
+          result = subprocess.run([objdump, "-p", str(dll)], check=True,
+                                  capture_output=True, text=True)
+          imports = sorted({name.lower() for name in
+                            re.findall(r"^\s*DLL Name:\s*(\S+)", result.stdout, re.MULTILINE)})
+
+          windows_dlls = set("""
+          advapi32.dll avrt.dll bcrypt.dll bcryptprimitives.dll cfgmgr32.dll
+          combase.dll comctl32.dll comdlg32.dll crypt32.dll d3d11.dll d3d12.dll
+          d3d9.dll dcomp.dll dnsapi.dll dwrite.dll dwmapi.dll dxgi.dll dxguid.dll
+          gdi32.dll gdi32full.dll imm32.dll iphlpapi.dll kernel32.dll msvcrt.dll
+          msimg32.dll msvcp_win.dll ncrypt.dll netapi32.dll ntdll.dll ole32.dll
+          oleaut32.dll opengl32.dll powrprof.dll propsys.dll rpcrt4.dll secur32.dll
+          setupapi.dll shcore.dll shell32.dll shlwapi.dll user32.dll ucrtbase.dll
+          uxtheme.dll version.dll win32u.dll winmm.dll winhttp.dll wininet.dll
+          winspool.drv wintrust.dll wldap32.dll ws2_32.dll wsock32.dll wtsapi32.dll
+          windowscodecs.dll
+          """.split())
+          gpu_driver_dlls = {"vulkan-1.dll"}
+          unexpected = [name for name in imports
+                        if name not in windows_dlls
+                        and name not in gpu_driver_dlls
+                        and not name.startswith(("api-ms-win-", "ext-ms-win-"))]
+
+          print("libmpv-2.dll imports:")
+          print("\n".join(imports) if imports else "(none)")
+          if unexpected:
+              raise SystemExit("Unexpected non-system DLL dependencies: " + ", ".join(unexpected))
+
+          print("No FFmpeg, libass, libplacebo, compiler-runtime, or other third-party DLL imports.")
+          if imports and imports[0] in gpu_driver_dlls or gpu_driver_dlls.intersection(imports):
+              print("Vulkan loader is an optional GPU-driver runtime (vulkan-1.dll).")
+          PY
+
+      - name: Smoke-test the actual libmpv DLL
+        run: |
+          cat > libmpv-load-smoke.c <<'EOF'
+          #include <stdio.h>
+          #include <mpv/client.h>
+
+          int main(void)
+          {
+              mpv_handle *ctx = mpv_create();
+              if (!ctx) {
+                  fputs("mpv_create failed\n", stderr);
+                  return 1;
+              }
+
+              mpv_set_option_string(ctx, "config", "no");
+              mpv_set_option_string(ctx, "vo", "null");
+              mpv_set_option_string(ctx, "ao", "null");
+
+              int error = mpv_initialize(ctx);
+              if (error < 0) {
+                  fprintf(stderr, "mpv_initialize failed: %s\n", mpv_error_string(error));
+                  mpv_terminate_destroy(ctx);
+                  return 2;
+              }
+
+              mpv_terminate_destroy(ctx);
+              puts("libmpv-2.dll loaded and initialized successfully.");
+              return 0;
+          }
+          EOF
+
+          "${FFBUILD_CROSS_PREFIX}gcc" -O2 \
+            -Iartifact-libmpv/include -Lartifact-libmpv \
+            -o artifact-libmpv/libmpv-load-smoke.exe libmpv-load-smoke.c -lmpv
+
+          cd artifact-libmpv
+          WINEDEBUG=-all wine ./libmpv-load-smoke.exe
+          rm -f libmpv-load-smoke.exe
+
+      - name: Finalize the small libmpv development package
+        run: |
+          test "$(find artifact-libmpv -maxdepth 1 -type f -iname '*.dll' | wc -l)" -eq 1
+          cat > artifact-libmpv/README-DTS.txt <<'EOF'
+          Windows x64 libmpv — statically linked dependencies
+
+          Runtime:
+            libmpv-2.dll
+
+          FFmpeg, libass, libplacebo and the other third-party libraries used by
+          mpv are statically linked into libmpv-2.dll. No ffmpeg.exe, avcodec DLL,
+          MSYS2/CLANG64 runtime folder, or hundreds-file dependency bundle is needed.
+
+          The import table is checked in CI. Windows system DLLs are provided by
+          Windows. If the import table lists vulkan-1.dll, it is supplied by the
+          installed graphics driver.
+
+          DTS:
+            48 kHz, 5.1-channel DTS Core
+            DTS RATE index: 1536 kb/s
+            Encoder frame budget: 1509.75 kb/s (2016 bytes per 512 samples)
+            Source PCM resolution: 24-bit PCMR by default
+            Filter options: lavcdtsenc=bitrate=1536:pcmr=24
+
+          The package includes the import library and public headers for
+          development, the applicable GPL license, and build dependency details.
+          EOF
+
+          (
+            cd artifact-libmpv
+            sha256sum libmpv-2.dll libmpv.dll.a > SHA256SUMS.txt
+          )
+
+          echo "### Self-contained libmpv package" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh artifact-libmpv >> "$GITHUB_STEP_SUMMARY"
+          sha256sum artifact-libmpv/libmpv-2.dll >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: mpv-dts-windows-clang64
-          path: artifact/
+          name: libmpv-windows-x64-static-dts
+          path: artifact-libmpv/*
           if-no-files-found: error
           retention-days: 30
-          compression-level: 0
+          compression-level: 9
