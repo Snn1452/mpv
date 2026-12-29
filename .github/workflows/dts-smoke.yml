@@ -248,8 +248,10 @@ jobs:
             Source PCM resolution: 24-bit PCMR by default
             Filter options: lavcdtsenc=bitrate=1536:pcmr=24
 
-          This is the LGPL build (FFmpeg version 3 LGPL dependencies). The package includes the import library and public headers for
-          development, the applicable GPL license, and build dependency details.
+          This is the LGPL variant. FFmpeg is configured with --enable-version3;
+          see the included build details and license files for dependency terms.
+          The package includes the import library, public headers, LICENSE.LGPL,
+          and build dependency details.
           EOF
 
           (
