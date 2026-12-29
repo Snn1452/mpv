@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     container:
-      image: ghcr.io/ffmpeg-builds/ffmpeg-builds/win64-gpl:latest
+      image: ghcr.io/ffmpeg-builds/ffmpeg-builds/win64-lgpl:latest
       env:
         WINEPREFIX: /tmp/wine
 
@@ -228,7 +228,7 @@ jobs:
         run: |
           test "$(find artifact-libmpv -maxdepth 1 -type f -iname '*.dll' | wc -l)" -eq 1
           cat > artifact-libmpv/README-DTS.txt <<'EOF'
-          Windows x64 libmpv — statically linked dependencies
+          Windows x64 LGPL libmpv — statically linked dependencies
 
           Runtime:
             libmpv-2.dll
@@ -248,7 +248,7 @@ jobs:
             Source PCM resolution: 24-bit PCMR by default
             Filter options: lavcdtsenc=bitrate=1536:pcmr=24
 
-          The package includes the import library and public headers for
+          This is the LGPL build (FFmpeg version 3 LGPL dependencies). The package includes the import library and public headers for
           development, the applicable GPL license, and build dependency details.
           EOF
 
