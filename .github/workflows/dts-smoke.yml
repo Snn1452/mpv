@@ -111,7 +111,7 @@ jobs:
             local dependency candidate
             while IFS= read -r dependency; do
               [[ -n "$dependency" ]] || continue
-              dependency="${dependency//\r'/}"
+              dependency="$(printf '%s' "$dependency" | tr -d '\r')"
               if [[ -n "${copied[$dependency]+x}" ]]; then
                 continue
               fi
