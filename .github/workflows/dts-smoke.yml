@@ -134,7 +134,7 @@ jobs:
             echo "Target: Windows x64 / MSYS2 CLANG64"
             echo "Primary library: libmpv-2.dll"
             echo "mpv configuration: af=lavcdtsenc and audio-spdif=dts"
-            echo "DTS Core target bitrate: 1536 kb/s (Blu-ray-compatible 1509.75 kb/s payload)"
+            echo "DTS Core rate index: 1536 kb/s (1509.75 kb/s frame budget; 2016-byte frames)"
             echo "Build type: release"
             echo
             echo "The DLL dependencies resolved from /clang64/bin are included."

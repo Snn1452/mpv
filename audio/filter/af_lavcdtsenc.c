@@ -43,6 +43,7 @@
 #define DTS_FRAME_SIZE 512
 #define DTS_BURST_SIZE (DTS_FRAME_SIZE * 4)
 #define DTS_BURST_HEADER_SIZE 8
+#define DTS_BD_CORE_ENCODER_BIT_RATE 1509750
 
 struct f_opts {
     int bit_rate;
@@ -375,7 +376,7 @@ const struct mp_user_filter_entry af_lavcdtsenc = {
         .name = "lavcdtsenc",
         .priv_size = sizeof(OPT_BASE_STRUCT),
         .priv_defaults = &(const OPT_BASE_STRUCT) {
-            .bit_rate = 1536000,
+            .bit_rate = DTS_BD_CORE_ENCODER_BIT_RATE,
             .min_channel_num = 3,
         },
         .options = (const struct m_option[]) {
@@ -383,7 +384,7 @@ const struct mp_user_filter_entry af_lavcdtsenc = {
                 {"768", 768000}, {"896", 896000}, {"1024", 1024000},
                 {"1152", 1152000}, {"1280", 1280000}, {"1344", 1344000},
                 {"1408", 1408000}, {"1411.2", 1411200}, {"1472", 1472000},
-                {"1536", 1536000})},
+                {"1536", DTS_BD_CORE_ENCODER_BIT_RATE})},
             {"minch", OPT_INT(min_channel_num), M_RANGE(1, 6)},
             {0}
         },
