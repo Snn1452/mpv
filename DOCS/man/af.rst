@@ -77,6 +77,12 @@ Available filters are:
         budget. FFmpeg aligns this to a 2016-byte frame, leaving room for the
         8-byte preamble in the 2048-byte, 512-sample IEC 61937 type-I burst.
 
+    ``pcmr=<bits>``
+        Declare the source PCM quantization resolution in the DTS frame header.
+        Valid values are 16, 20, and 24. The default is 24. This controls the
+        PCMR metadata field; it does not change the encoder's lossy quantization
+        or make DTS Core lossless. Choose the value that matches the source PCM.
+
     ``minch=<n>``
         Pass audio with fewer than ``<n>`` channels through without encoding
         (default: 3).

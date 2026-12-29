@@ -101,6 +101,44 @@ jobs:
           ./build/mpv.com --no-config --af=lavcdtsenc=bitrate=1536 --audio-spdif=dts --ao=pcm --ao-pcm-waveheader=no --ao-pcm-file="$PWD/dts-output.spdif" "$PWD/dts-input.wav"
           ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,bit_rate -of default=noprint_wrappers=1 dts-output.spdif
           ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 dts-output.spdif | grep -qx dts
+          python - <<'PY'
+          from pathlib import Path
+
+          data = Path("dts-output.spdif").read_bytes()
+          if len(data) < 2048 or len(data) % 2048:
+              raise SystemExit(f"Unexpected IEC 61937 output length: {len(data)}")
+
+          checked = 0
+          for offset in range(0, len(data), 2048):
+              burst = data[offset:offset + 2048]
+              if burst[:6] != bytes.fromhex("72 f8 1f 4e 0b 00"):
+                  raise SystemExit(f"Invalid DTS type-I burst at offset {offset}")
+
+              payload = burst[8:8 + 2016]
+              core = bytearray(len(payload))
+              for i in range(0, len(payload), 2):
+                  core[i] = payload[i + 1]
+                  core[i + 1] = payload[i]
+
+              if core[:4] != bytes.fromhex("7f fe 80 01"):
+                  raise SystemExit(f"Invalid DTS core sync at burst {checked}")
+
+              def read_bits(buf, start, count):
+                  value = 0
+                  for bit in range(start, start + count):
+                      value = (value << 1) | ((buf[bit // 8] >> (7 - bit % 8)) & 1)
+                  return value
+
+              frame_size = read_bits(core, 46, 14) + 1
+              pcmr = read_bits(core, 95, 3)
+              if frame_size != 2016:
+                  raise SystemExit(f"Expected 2016-byte DTS frame, got {frame_size}")
+              if pcmr != 0b110:
+                  raise SystemExit(f"Expected 24-bit PCMR (110), got {pcmr:03b}")
+              checked += 1
+
+          print(f"Verified {checked} IEC 61937 bursts: DTS Core 2016 bytes, PCMR=24-bit")
+          PY
           ffmpeg -hide_banner -v error -f spdif -i dts-output.spdif -f null -
 
       - name: Package libmpv and runtime dependencies

@@ -47,6 +47,7 @@
 
 struct f_opts {
     int bit_rate;
+    int pcmr;
     int min_channel_num;
 };
 
@@ -136,6 +137,27 @@ static void swap_16(uint16_t *ptr, size_t size)
         ptr[n] = av_bswap16(ptr[n]);
 }
 
+static bool set_source_pcm_resolution(AVPacket *pkt, int bits)
+{
+    int code;
+
+    switch (bits) {
+    case 16: code = 0b000; break;
+    case 20: code = 0b010; break;
+    case 24: code = 0b110; break;
+    default: return false;
+    }
+
+    // The DTS core PCMR field starts at bit 95 and crosses bytes 11 and 12.
+    // FFmpeg's DCA encoder currently hardcodes PCMR=16 although it accepts S32.
+    if (pkt->size < 13 || AV_RB32(pkt->data) != 0x7FFE8001)
+        return false;
+
+    pkt->data[11] = (pkt->data[11] & 0xFE) | (code >> 2);
+    pkt->data[12] = (pkt->data[12] & 0x3F) | ((code & 0x03) << 6);
+    return true;
+}
+
 static void af_lavcdtsenc_process(struct mp_filter *f)
 {
     struct priv *s = f->priv;
@@ -206,6 +228,11 @@ static void af_lavcdtsenc_process(struct mp_filter *f)
         pkt->size > DTS_BURST_SIZE - DTS_BURST_HEADER_SIZE) {
         MP_FATAL(f, "DTS frame does not fit a 512-sample IEC 61937 burst (%d bytes).\n",
                  pkt->size);
+        goto error;
+    }
+
+    if (!set_source_pcm_resolution(pkt, s->opts->pcmr)) {
+        MP_FATAL(f, "DTS encoder returned an invalid core header or PCMR setting.\\n");
         goto error;
     }
 
@@ -377,6 +404,7 @@ const struct mp_user_filter_entry af_lavcdtsenc = {
         .priv_size = sizeof(OPT_BASE_STRUCT),
         .priv_defaults = &(const OPT_BASE_STRUCT) {
             .bit_rate = DTS_BD_CORE_ENCODER_BIT_RATE,
+            .pcmr = 24,
             .min_channel_num = 3,
         },
         .options = (const struct m_option[]) {
@@ -385,6 +413,7 @@ const struct mp_user_filter_entry af_lavcdtsenc = {
                 {"1152", 1152000}, {"1280", 1280000}, {"1344", 1344000},
                 {"1408", 1408000}, {"1411.2", 1411200}, {"1472", 1472000},
                 {"1536", DTS_BD_CORE_ENCODER_BIT_RATE})},
+            {"pcmr", OPT_CHOICE(pcmr, {"16", 16}, {"20", 20}, {"24", 24})},
             {"minch", OPT_INT(min_channel_num), M_RANGE(1, 6)},
             {0}
         },
