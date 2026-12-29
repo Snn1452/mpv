@@ -142,9 +142,9 @@ static bool set_source_pcm_resolution(AVPacket *pkt, int bits)
     int code;
 
     switch (bits) {
-    case 16: code = 0b000; break;
-    case 20: code = 0b010; break;
-    case 24: code = 0b110; break;
+    case 16: code = 0; break;
+    case 20: code = 2; break;
+    case 24: code = 6; break;
     default: return false;
     }
 
@@ -232,7 +232,7 @@ static void af_lavcdtsenc_process(struct mp_filter *f)
     }
 
     if (!set_source_pcm_resolution(pkt, s->opts->pcmr)) {
-        MP_FATAL(f, "DTS encoder returned an invalid core header or PCMR setting.\\n");
+        MP_FATAL(f, "DTS encoder returned an invalid core header or PCMR setting.\n");
         goto error;
     }
 

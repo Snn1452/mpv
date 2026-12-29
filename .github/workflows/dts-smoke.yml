@@ -97,8 +97,9 @@ jobs:
 
       - name: Verify PCM to DTS and IEC 61937 output
         run: |
-          ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=r=48000:cl=5.1" -t 2.048 -c:a pcm_s32le -y dts-input.wav
-          ./build/mpv.com --no-config --af=lavcdtsenc=bitrate=1536 --audio-spdif=dts --ao=pcm --ao-pcm-waveheader=no --ao-pcm-file="$PWD/dts-output.spdif" "$PWD/dts-input.wav"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=r=48000:cl=5.1" -t 2.048 -c:a pcm_s24le -y dts-input.wav
+          ffprobe -v error -select_streams a:0 -show_entries stream=bits_per_raw_sample -of default=noprint_wrappers=1:nokey=1 dts-input.wav | grep -qx 24
+          ./build/mpv.com --no-config --af=lavcdtsenc=bitrate=1536:pcmr=24 --audio-spdif=dts --ao=pcm --ao-pcm-waveheader=no --ao-pcm-file="$PWD/dts-output.spdif" "$PWD/dts-input.wav"
           ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels,bit_rate -of default=noprint_wrappers=1 dts-output.spdif
           ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 dts-output.spdif | grep -qx dts
           python - <<'PY'
@@ -173,6 +174,7 @@ jobs:
             echo "Primary library: libmpv-2.dll"
             echo "mpv configuration: af=lavcdtsenc and audio-spdif=dts"
             echo "DTS Core rate index: 1536 kb/s (1509.75 kb/s frame budget; 2016-byte frames)"
+            echo "DTS source PCM resolution: 24-bit (PCMR=110; configurable 16/20/24)"
             echo "Build type: release"
             echo
             echo "The DLL dependencies resolved from /clang64/bin are included."
