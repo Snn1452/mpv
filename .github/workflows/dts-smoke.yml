@@ -100,3 +100,50 @@ jobs:
           ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of default=noprint_wrappers=1 dts-output.spdif
           ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 dts-output.spdif | grep -qx dts
           ffmpeg -hide_banner -v error -f spdif -i dts-output.spdif -f null -
+
+      - name: Package libmpv and runtime dependencies
+        run: |
+          mkdir -p artifact
+          cp build/libmpv-2.dll build/mpv.exe build/mpv.com artifact/
+          declare -A copied
+          collect_dependencies() {
+            local binary="$1"
+            local dependency candidate
+            while IFS= read -r dependency; do
+              [[ -n "$dependency" ]] || continue
+              dependency="${dependency//\r'/}"
+              if [[ -n "${copied[$dependency]+x}" ]]; then
+                continue
+              fi
+              copied["$dependency"]=1
+              candidate="/clang64/bin/$dependency"
+              if [[ -f "$candidate" ]]; then
+                cp -n "$candidate" artifact/
+                collect_dependencies "$candidate"
+              fi
+            done < <(llvm-objdump -p "$binary" | sed -n 's/^[[:space:]]*DLL Name: //p')
+          }
+          collect_dependencies build/libmpv-2.dll
+          collect_dependencies build/mpv.exe
+          collect_dependencies build/mpv.com
+          {
+            echo "Repository: Snn1452/mpv"
+            echo "Commit: $GITHUB_SHA"
+            echo "Target: Windows x64 / MSYS2 CLANG64"
+            echo "Primary library: libmpv-2.dll"
+            echo "mpv configuration: af=lavcdtsenc and audio-spdif=dts"
+            echo
+            echo "The DLL dependencies resolved from /clang64/bin are included."
+            echo "Windows system DLLs are provided by Windows and are not included."
+          } > artifact/README-DTS.txt
+          pacman -Q > artifact/msys2-packages.txt
+          (cd artifact && sha256sum *.dll mpv.exe mpv.com > SHA256SUMS.txt)
+
+      - name: Upload DTS-enabled Windows binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpv-dts-windows-clang64
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
