@@ -35,7 +35,7 @@ meson setup build "${meson_args[@]}" $common_args "${args[@]}"
 
 if [[ -n "${MPV_BUILD_TARGETS:-}" ]]; then
     read -r -a targets <<< "$MPV_BUILD_TARGETS"
-    meson compile -C build "${targets[@]}"
+    ninja -C build "${targets[@]}"
 else
     meson compile -C build
 fi
