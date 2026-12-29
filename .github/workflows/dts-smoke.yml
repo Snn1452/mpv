@@ -34,7 +34,7 @@ jobs:
 
       - name: Build mpv and self-contained libmpv
         run: |
-          ./ci/build-mingw64-full.sh
+          bash ./ci/build-mingw64-full.sh
           cat artifact-libmpv/build-details.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify the Windows CLI under Wine
