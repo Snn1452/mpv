@@ -40,6 +40,7 @@ pushd ffmpeg
             --extra-ldexeflags="$FF_LDEXEFLAGS" \
             --cc="$CC" --cxx="$CXX" --ar="$AR" --ranlib="$RANLIB" --nm="$NM" \
             --enable-static --disable-shared --disable-{doc,programs} \
+            --enable-encoder=dca \
             --disable-{librav1e,librsvg,openal} || { cat ffbuild/config.log; exit 1; }
 make -j"$(nproc)"
 make install

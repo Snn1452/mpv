@@ -63,7 +63,24 @@ Available filters are:
         Select the libavcodec encoder used. Currently, this should be an AC-3
         encoder, and using another codec will fail horribly.
 
-``format=format:srate:channels:out-srate:out-channels``
+``lavcdtsenc[=options]``
+    Encode audio to DTS Core at runtime using FFmpeg's experimental DCA encoder.
+    Supports up to 5.1 channels at 48 kHz. The filter outputs DTS type-I IEC 61937
+    bursts for S/PDIF output. Enable ``--audio-spdif=dts`` to allow DTS bitstream
+    output. Input is converted to the encoder's required 32-bit signed integer
+    format and 48 kHz sample rate.
+
+    ``bitrate=<rate>``
+        DTS Core bitrate in kbit/s. Supported values are 768, 896, 1024, 1152,
+        1280, 1344, 1408, 1411.2, and 1472. The default is 1411.2. The maximum
+        is limited to 1472 so the encoded frame fits in a 512-sample IEC 61937
+        burst with its preamble.
+
+    ``minch=<n>``
+        Pass audio with fewer than ``<n>`` channels through without encoding
+        (default: 3).
+
+``format=format:srate:channels:out-srate:out-channels```
     Does not do any format conversion itself. Rather, it may cause the
     filter system to insert necessary conversion filters before or after this
     filter if needed. It is primarily useful for controlling the audio format

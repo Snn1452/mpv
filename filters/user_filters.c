@@ -41,6 +41,7 @@ const struct mp_user_filter_entry *af_list[] = {
     &af_rubberband,
 #endif
     &af_lavcac3enc,
+    &af_lavcdtsenc,
     &af_drop,
 };
 

@@ -1,0 +1,101 @@
+name: DTS encoder smoke test
+
+on:
+  push:
+    branches:
+      - feature/realtime-dts-encoder
+    paths:
+      - 'audio/filter/af_lavcdtsenc.c'
+      - 'filters/user_filters.c'
+      - 'filters/user_filters.h'
+      - 'meson.build'
+      - 'ci/build-msys2.sh'
+      - 'ci/build-mingw64.sh'
+      - 'ci/build-mingw64-full.sh'
+      - 'DOCS/man/af.rst'
+      - '.github/workflows/dts-smoke.yml'
+  workflow_dispatch:
+
+jobs:
+  windows-clang64:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      CC: ccache clang
+      CXX: ccache clang++
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 500M
+
+    steps:
+      - name: Disable autocrlf
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@v7
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: clang64
+          update: true
+          install: git
+          pacboy: >-
+            amf-headers:p
+            angleproject:p
+            ca-certificates:p
+            cc:p
+            cppwinrt:p
+            ccache:p
+            curl:p
+            ffmpeg:p
+            lcms2:p
+            libarchive:p
+            libass:p
+            libcdio-paranoia:p
+            libdvdnav:p
+            libdvdread:p
+            libjpeg-turbo:p
+            libplacebo:p
+            lua51:p
+            meson:p
+            ninja:p
+            pkgconf:p
+            python:p
+            rst2pdf:p
+            rubberband:p
+            rust:p
+            shaderc:p
+            spirv-cross:p
+            uchardet:p
+            vapoursynth:p
+            vulkan-devel:p
+
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: mpv-dts-clang64-${{ runner.os }}-${{ hashFiles('meson.build', 'ci/build-msys2.sh') }}
+          restore-keys: |
+            mpv-dts-clang64-${{ runner.os }}-
+
+      - name: Verify FFmpeg DCA encoder
+        run: |
+          ffmpeg -hide_banner -h encoder=dca
+
+      - name: Build mpv and libmpv
+        run: |
+          mkdir -p "$CCACHE_DIR"
+          ccache --max-size=500M
+          ./ci/build-msys2.sh meson
+          ccache --show-stats
+
+      - name: Verify PCM to DTS and IEC 61937 output
+        run: |
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=r=48000:cl=5.1" -t 2.048 -c:a pcm_s32le -y dts-input.wav
+          ./build/mpv.com --no-config --af=lavcdtsenc=bitrate=1411.2 --audio-spdif=dts --ao=pcm --ao-pcm-waveheader=no --ao-pcm-file="$PWD/dts-output.spdif" "$PWD/dts-input.wav"
+          ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of default=noprint_wrappers=1 dts-output.spdif
+          ffprobe -v error -f spdif -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 dts-output.spdif | grep -qx dts
+          ffmpeg -hide_banner -v error -f spdif -i dts-output.spdif -f null -

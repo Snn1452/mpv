@@ -207,7 +207,7 @@ _ffmpeg () {
         --enable-cross-compile --cross-prefix=$TARGET- --arch=${TARGET%%-*}
         --cc="$CC" --cxx="$CXX" $at_flags
         --disable-{doc,programs}
-        --enable-muxer=spdif --enable-encoder=mjpeg,png --enable-libdav1d
+        --enable-muxer=spdif --enable-encoder=mjpeg,png,dca --enable-libdav1d
     )
     pkg-config vulkan && args+=(--enable-vulkan)
     ../configure "${args[@]}"
